@@ -40,5 +40,5 @@ Zda admin odboru nebo super admin zároveň zpracovává případy, není zatím
 
 - odbor má více přiřazení operátorů a může mít více referentů;
 - operátor může mít přiřazení k více odborům;
-- případ má jeden aktuální odbor nebo žádný a vede historii změn zařazení v dokumentu případů a komunikace;
+- případ má jeden aktuální odbor nebo žádný; historii změn zařazení zachycují události případu popsané v dokumentu případů a komunikace;
 - zpráva předaná referentovi odkazuje na referenta.
