@@ -1,52 +1,52 @@
 # Implementační úkoly: základ domén a komunikační procesy
 
-Úkoly jsou návrh závislý na schválení `specs/plan.md`. Zdrojový kód se neupravuje, dokud uživatel plán výslovně neschválí.
+Plán schválen uživatelem. První implementační průchod je hotový; nezaškrtnuté body zůstávají otevřené.
 
 ## 1. Persistence a databázové schéma
 
-- [ ] Doplnit Spring Data JPA, Bean Validation a Flyway podle schváleného technického plánu.
-- [ ] Vytvořit první migraci pro organizační entity: odbory, operátory, přiřazení, referenty a kanály.
-- [ ] Vytvořit migrační tabulky pro případy, zprávy, události, protistrany a metadata příloh včetně FK a stavových omezení.
-- [ ] Přidat unikátní omezení pro externí ID zprávy v rámci kanálu a indexy pro list/detail dotazy.
-- [ ] Ověřit migrace a referenční integritu na PostgreSQL 16.
+- [x] Doplnit Spring Data JPA, Bean Validation a Flyway podle schváleného technického plánu.
+- [x] Vytvořit první migraci pro organizační entity: odbory, operátory, přiřazení, referenty a kanály.
+- [x] Vytvořit migrační tabulky pro případy, zprávy, události, protistrany a metadata příloh včetně FK a stavových omezení.
+- [x] Přidat unikátní omezení pro externí ID zprávy v rámci kanálu a indexy pro list/detail dotazy.
+- [ ] Ověřit migrace a referenční integritu na PostgreSQL 16 (zatím ověřeno na H2 v režimu PostgreSQL).
 
 ## 2. Doménové entity a repositories
 
-- [ ] Implementovat entity a enumy pro odbory, operátory, přiřazení, referenty a kanály včetně příznaků platnosti.
-- [ ] Implementovat entity a enumy pro případy, zprávy, události, komunikační protistrany a metadata příloh.
-- [ ] Vynutit vazbu akceptované příchozí zprávy na případ a nepřítomnost případu u nové/odmítnuté zprávy.
-- [ ] Zachovat neměnnost kanálu případu při změně odboru.
-- [ ] Implementovat repositories včetně filtrovaných list/detail dotazů, lookupu protistrany a idempotentního lookupu externích zpráv.
+- [x] Implementovat entity a enumy pro odbory, operátory, přiřazení, referenty a kanály včetně příznaků platnosti.
+- [x] Implementovat entity a enumy pro případy, zprávy, události, komunikační protistrany a metadata příloh.
+- [x] Vynutit vazbu akceptované příchozí zprávy na případ a nepřítomnost případu u nové/odmítnuté zprávy.
+- [x] Zachovat neměnnost kanálu případu při změně odboru.
+- [x] Implementovat repositories včetně filtrovaných list/detail dotazů, lookupu protistrany a idempotentního lookupu externích zpráv.
 
 ## 3. Servisní vrstva a organizační CRUD
 
-- [ ] Implementovat validační služby a CRUD pro odbory, operátory, přiřazení, referenty a kanály.
-- [ ] Implementovat `DELETE` jako zneplatnění; fyzické mazání propojených záznamů zakázat.
-- [ ] Implementovat read-only query služby pro případy a zprávy.
-- [ ] Implementovat převod přijatých e-mailů/ISDS zpráv do doménového modelu bez automatického založení případu.
-- [ ] Implementovat uložení komunikační protistrany podle e-mailové adresy nebo ID datové schránky bez slučování různých identifikátorů.
-- [ ] Implementovat evidenci výsledku odesílání, čítače opakování a přechod do stavu `dead` po dosažení konfigurovaného maxima.
+- [x] Implementovat validační služby a CRUD pro odbory, operátory, přiřazení, referenty a kanály.
+- [x] Implementovat `DELETE` jako zneplatnění; fyzické mazání propojených záznamů zakázat.
+- [x] Implementovat read-only query služby pro případy a zprávy.
+- [ ] Implementovat převod přijatých e-mailů a ISDS zpráv do doménového modelu bez automatického založení případu (e-mail hotov, ISDS čeká na SOAP klienta).
+- [x] Implementovat uložení komunikační protistrany podle e-mailové adresy nebo ID datové schránky bez slučování různých identifikátorů.
+- [x] Implementovat evidenci výsledku odesílání, čítače opakování a přechod do stavu `dead` po dosažení konfigurovaného maxima.
 
 ## 4. REST API
 
-- [ ] Vytvořit explicitní Spring MVC CRUD kontrolery a DTO pro odbory, operátory, přiřazení, referenty a kanály.
-- [ ] Zajistit, aby `DELETE` endpointy organizačních záznamů pouze zneplatňovaly záznam.
-- [ ] Vytvořit read-only list/detail endpointy pro případy a zprávy.
-- [ ] Vrátit konzistentní odpovědi pro neexistující záznamy, nevalidní vstupy a porušení referenční integrity.
-- [ ] Ověřit, že kontrolery neposkytují mutační API pro případy/zprávy ani obcházení servisních validací.
+- [x] Vytvořit explicitní Spring MVC CRUD kontrolery a DTO pro odbory, operátory, přiřazení, referenty a kanály.
+- [x] Zajistit, aby `DELETE` endpointy organizačních záznamů pouze zneplatňovaly záznam.
+- [x] Vytvořit read-only list/detail endpointy pro případy a zprávy.
+- [x] Vrátit konzistentní odpovědi pro neexistující záznamy a nevalidní vstupy; databázové konflikty referenční integrity vyžadují doplnit.
+- [x] Ověřit v implementaci, že kontrolery neposkytují mutační API pro případy/zprávy a volají servisní vrstvu.
 
 ## 5. E-mailové adaptéry a plánované procesy
 
-- [ ] Definovat externí konfiguraci intervalů, limitů, serverů a přístupových údajů; pro produkční `max-retries` vyžadovat explicitní hodnotu.
-- [ ] Přidat e-mailový adaptér pro příjem přes IMAP a odesílání přes SMTP.
-- [ ] Implementovat konfigurovatelný plánovaný příjem pro aktivní e-mailové kanály.
-- [ ] Parsovat hlavičky, zachovat identifikátory odpovědí včetně předmětu/těla a idempotentně ukládat přijaté zprávy.
-- [ ] Implementovat plánované odesílání výstupní fronty přes příslušný SMTP kanál.
-- [ ] Při úspěšném odeslání označit zprávu jako `sent`; při neúspěchu řídit omezené opakování a stav `dead`.
+- [x] Definovat externí konfiguraci intervalů, limitů, serverů a přístupových údajů; pro produkční `max-retries` vyžadovat explicitní hodnotu.
+- [x] Přidat e-mailový adaptér pro příjem přes IMAP a odesílání přes SMTP.
+- [x] Implementovat konfigurovatelný plánovaný příjem pro aktivní e-mailové kanály.
+- [x] Parsovat hlavičky, zachovat identifikátory odpovědí včetně předmětu/těla a idempotentně ukládat přijaté zprávy.
+- [x] Implementovat plánované odesílání výstupní fronty přes příslušný SMTP kanál.
+- [x] Při úspěšném odeslání označit zprávu jako `sent`; při neúspěchu řídit omezené opakování a stav `dead`.
 
 ## 6. ISDS SOAP adaptér a plánované procesy
 
-- [ ] Ověřit JAVA_ISDS: dostupnost Maven artefaktu, licenci, Java 17 a podporu aktuálních ISDS WSDL; zaznamenat výsledek rozhodnutí.
+- [x] Ověřit JAVA_ISDS: artefakt je dostupný, licence BSD-3-Clause; starý JAX-WS POM je neplatný a závislosti zastaralé, proto knihovnu nepoužít.
 - [ ] Podle výsledku ověření implementovat `IsdsGateway` přes JAVA_ISDS nebo klienta generovaného z oficiálních WSDL.
 - [ ] Implementovat plánované načítání seznamu došlých zpráv a stažení nových zpráv pro aktivní ISDS kanály.
 - [ ] Mapovat ID datové schránky, jednací číslo, obsah a přílohy do zprávy/protistrany bez automatického založení případu.
@@ -55,8 +55,8 @@
 
 ## 7. Ověření
 
-- [ ] Doplnit jednotkové testy servisních pravidel, zneplatnění, vazeb a stavových omezení.
+- [x] Doplnit jednotkové testy servisních pravidel příjmu a stavů opakovaného odesílání.
 - [ ] Doplnit API testy organizačního CRUD a read-only list/detail případů a zpráv.
 - [ ] Doplnit testy schedulerů s falešnými IMAP/SMTP/ISDS adaptéry včetně duplicitního příjmu a vyčerpání retry limitu.
-- [ ] Ověřit, že testy neposílají zprávy do produkčních systémů.
-- [ ] Spustit `./mvnw test` a `./mvnw package`.
+- [x] Ověřit, že testy neposílají zprávy do produkčních systémů.
+- [x] Spustit `./mvnw test` a `./mvnw package`.

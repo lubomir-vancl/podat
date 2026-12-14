@@ -1,6 +1,6 @@
 # Technický plán: základ datových oblastí a komunikační procesy
 
-**Stav:** návrh ke schválení; před schválením se neupravuje zdrojový kód.
+**Stav:** schváleno uživatelem; implementace probíhá.
 
 ## Cíl a rozsah
 
@@ -78,8 +78,8 @@ Konkrétní databázové typy, názvy tabulek a migrace se stanoví v implementa
 - příjem: plánovaně načíst seznam došlých zpráv, stáhnout dosud neevidované zprávy a uložit je jako nové zprávy bez automatického založení případu;
 - odesílání: plánovaně zpracovat výstupní zprávy čekající na odeslání, uložit externí identifikátor po úspěšném přijetí ISDS a použít omezené opakování;
 - mapovat ID datové schránky, jednací číslo, obálku, obsah, přílohy a dostupné doručovací informace do doménového modelu;
-- přednostně ověřit kandidáta [JAVA_ISDS](https://github.com/xrosecky/JAVA_ISDS): dokumentace uvádí plnou funkcionalitu včetně odesílání a stahování zpráv a licenci BSD-3-Clause. Před závislostí ověřit dostupnost Maven artefaktu, kompatibilitu s Java 17 a podporu aktuálních WSDL;
-- pokud knihovna neprojde ověřením, izolovat přímý SOAP klient za `IsdsGateway` portem a klienta vytvořit z oficiálních WSDL. ISDS popisuje služby pro vytvoření/odeslání a stažení došlých zpráv v [Provozním řádu ISDS](https://info.mojedatovaschranka.cz/info/files/2143_Provozni_rad_ISDS.pdf#page=18) a vývojářské dokumentaci [ISDS](https://datovka.gov.cz/info/cs/).
+- ověřit kandidáta [JAVA_ISDS](https://github.com/xrosecky/JAVA_ISDS): artefakt `cz.abclinuxu.datoveschranky:isds:1.0.0.Alpha` se z Maven repozitáře stáhne, ale jeho starý JAX-WS 2.2.10 POM je neplatný (`tools.jar` musí být absolutní cesta) a přináší zastaralé závislosti; knihovnu proto nepoužívat;
+- ISDS implementovat za `IsdsGateway` portem klientem generovaným z oficiálních WSDL pomocí podporovaného SOAP stacku. ISDS popisuje služby CreateMessage a MessageDownload v [Provozním řádu ISDS](https://info.mojedatovaschranka.cz/info/files/2167_Provozni_rad_ISDS.pdf#page=18); seznamy a oficiální technické podklady jsou v [dokumentaci ISDS](https://datovka.gov.cz/info/cs/).
 
 ## Migrace a integritní pravidla
 
@@ -92,7 +92,7 @@ Konkrétní databázové typy, názvy tabulek a migrace se stanoví v implementa
 
 ## Rizika a otevřené body
 
-- Knihovnu JAVA_ISDS je třeba technicky ověřit proti Java 17 a aktuálním WSDL; její existence sama o sobě nepotvrzuje kompatibilitu ani dostupnost v Maven Central.
+- JAVA_ISDS byla ověřena jako dostupná, ale kvůli neplatnému starému JAX-WS POM a zastaralým závislostem byla vyřazena; použití generovaného klienta z oficiálních WSDL je implementační požadavek.
 - Technické významy potvrzení a doručení se mezi SMTP a ISDS liší. První rozsah označí zprávu jako odeslanou po úspěšném přijetí protokolem; doručenky a další stavové události budou následným use case.
 - Limit opakování bude povinná externí konfigurace bez implicitního produkčního defaultu; jeho konkrétní hodnota se stanoví v nasazovacím prostředí.
 - Nejednoznačný výsledek po síťovém timeoutu může vést k duplicitnímu odeslání. Adaptery musí podle možností ověřit stav přes externí ID; garantované exactly-once doručení není součástí plánu.
