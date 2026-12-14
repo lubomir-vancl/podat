@@ -20,25 +20,36 @@ Operátor může být přiřazen k více odborům. Odbor určuje, které přípa
 
 Propojuje operátora a odbor. Umožňuje více odborových přiřazení jednoho operátora a uchování informace, že admin odboru smí spravovat jen svůj odbor.
 
-Navržené údaje: operátor, odbor, role v odboru (běžný operátor/admin odboru) a případně platnost přiřazení. Super admin spravuje tato přiřazení a roli admina. V jedné session může být zvoleno jedno z operátorových odborových přiřazení jako aktivní kontext; tento kontext je stav session, nikoli trvalá vlastnost operátora.
+Navržené údaje: operátor, odbor, role v odboru (běžný operátor/admin odboru), platnost přiřazení a příznak platného/neplatného přiřazení. Super admin spravuje tato přiřazení a roli admina. V jedné session může být zvoleno jedno z operátorových odborových přiřazení jako aktivní kontext; tento kontext je stav session, nikoli trvalá vlastnost operátora.
 
 ## Referent
 
 Osoba nebo externí systém, kterému lze předat zprávu. Referent může být zařazen do jednoho odboru podle současného záměru; možnost více odborů zatím není určena.
 
-Navržené údaje: identifikátor, zobrazovaný název, typ (osoba/systém), kontaktní údaje či integrační identifikátory podle typu a odbor, pokud je přiřazen. Referent zatím nemusí mít přímý účet do UI podatelny.
+Navržené údaje: identifikátor, zobrazovaný název, typ (osoba/systém), kontaktní údaje či integrační identifikátory podle typu, odbor, pokud je přiřazen, a příznak aktivního/neaktivního referenta. Referent zatím nemusí mít přímý účet do UI podatelny.
+
+## Zneplatnění záznamů
+
+Organizační a konfigurační záznamy se fyzicky nemažou, aby zůstala zachována integrita databáze a historické vazby. Operace odstranění v API znamená zneplatnění záznamu. Odbor, operátor, přiřazení, referent i kanál proto musí nést příznak platnosti nebo neaktivity; již existující vazby na záznam zůstávají zachovány.
 
 ## Role
 
-- **Admin odboru** spravuje operátory a seznam referentů svého odboru.
-- **Super admin** spravuje odbory, přiřazení operátorů k odborům a jejich roli admina.
+- **Admin odboru** spravuje organizační údaje svého odboru, operátory a seznam referentů. Administrátorská role sama o sobě nedává oprávnění zpracovávat případy.
+- **Super admin** spravuje odbory, přiřazení operátorů k odborům, jejich administrátorské role a nastavení podatelny. Administrátorská role sama o sobě nedává oprávnění zpracovávat případy.
 - **Běžný operátor** pracuje s případy v rozsahu přístupu daném odborem nebo zvláštním přístupem bez odboru.
 
-Zda admin odboru nebo super admin zároveň zpracovává případy, není zatím stanoveno. Návrh proto nepředpokládá, že administrátorská role automaticky znamená přístup k vyřizování případů.
+Administrátorské role nezahrnují zpracování případů. Případná oprávnění k vyřizování se přidělují odděleně.
+
+## Předávání případů mezi odbory
+
+Operátor může v detailu případu ve stavu „nový“ nebo „otevřený“ předat případ přímo jinému odboru; UI mu nabídne seznam odborů, aby nemusel případ vracet do společné fronty. Operátor odboru při tomto předání nevidí referenty cílového odboru a nemůže případ předat jejich jménem.
+
+Operátor odboru může případ vrátit do společné fronty bez odboru, pokud do jeho odboru nepatří. Operátor bez aktivního odboru (hlavní operátor) může případ vrátit do společné fronty také, například při opravě chybného zařazení. Změny zařazení nemění neměnný kanál případu.
 
 ## Vztahy
 
 - odbor má více přiřazení operátorů a může mít více referentů;
 - operátor může mít přiřazení k více odborům;
 - případ má jeden aktuální odbor nebo žádný; historii změn zařazení zachycují události případu popsané v dokumentu případů a komunikace;
+- kanál může určit výchozí odbor pro automatické zařazení případu; následná změna odboru nemění kanál;
 - zpráva předaná referentovi odkazuje na referenta.
