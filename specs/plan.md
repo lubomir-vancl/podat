@@ -1,6 +1,6 @@
 # Technický plán: základ datových oblastí a komunikační procesy
 
-**Stav:** schváleno uživatelem; implementace probíhá.
+**Stav:** aktualizovaný plán schválen; implementace konfigurace kanálů probíhá.
 
 ## Cíl a rozsah
 
@@ -22,15 +22,15 @@ Backendové doménové a aplikační vrstvy podatelny:
 
 | Oblast | Dopad |
 |---|---|
-| Organizace a přístupy | Vlastní datový model a CRUD logika pro odbory, operátory, přiřazení, referenty a kanály. Zneplatnění zachová vazby. Autorizace se zatím nevynucuje. |
+| Organizace a přístupy | Vlastní datový model a CRUD logika pro odbory, operátory, přiřazení, referenty a kanály. Kanál dostane JSON konfiguraci endpointu a oddělená tajemství se samostatnou operací API. Zneplatnění zachová vazby. Autorizace se zatím nevynucuje. |
 | Případy a zprávy | Vlastní datový model, read-only API pro seznam/detail případů a zpráv, persistence událostí a stavů; zprávy vytvářejí či mění také integrační služby. |
 | Komunikační protistrany a přílohy | Evidence protistran se zakládá z přijatých zpráv; metadata příloh se ukládají, samotné binární úložiště zůstává mimo tento plán. |
-| E-mail a ISDS | Nová integrační a scheduler vrstva. E-mail přes IMAP/SMTP; datové zprávy přímo přes ISDS SOAP. Přihlašovací údaje budou mimo doménové tabulky, v externí konfiguraci/secret store. |
+| E-mail a ISDS | Adaptéry IMAP/SMTP a ISDS SOAP načítají konkrétní endpointové parametry a tajemství z `Channel`. Globální intervaly, limity a další obecné `app.messaging` parametry zůstávají v konfiguraci aplikace. Šifrovací klíč `SECRETS_KEY` je externí konfigurace, ne databázová hodnota. |
 | Autentizace a autorizace | Bez změny v této fázi; kontrolery jsou určeny jen pro testovací/nevystavené prostředí. Před nasazením veřejně dostupného API musí následovat samostatný plán autorizace. |
 
 ## Návrh technické struktury
 
-Projekt používá Java 17, Spring Boot 4.2, Spring Web, Maven a PostgreSQL 16. Persistence a migrace zatím v projektu nejsou. Navrhuji doplnit Spring Data JPA/Hibernate, Bean Validation a Flyway. Pro správu entit navrhuji explicitní Spring MVC kontrolery a DTO místo automatického vystavení Spring Data REST; servisní vrstva tak zůstane jediným místem pro validaci, zneplatnění a budoucí autorizaci.
+Projekt používá Java 17, Spring Boot 4.2, Spring Web, Maven a PostgreSQL 16. V lokálním vývojovém režimu je Flyway vypnuté a Hibernate používá `ddl-auto=update`, aby průběžně upravoval vývojové schéma podle entit. Testovací profil může nadále používat Flyway a ověřit schéma přes H2. Profil `application-ddl.properties` může generovat DDL skript z metadat. Jeho výstupní cesta se musí sladit s existujícím `V1__create_podat_schema.sql`, aby nevznikl druhý skript stejné Flyway verze. Tento režim platí pro vývoj; před produkčním nasazením se musí rozhodnout a ověřit verzovaný postup migrací. Pro správu entit se používají explicitní Spring MVC kontrolery a DTO místo automatického vystavení Spring Data REST; servisní vrstva tak zůstává jediným místem pro validaci, zneplatnění a budoucí autorizaci.
 
 Navržené balíčky podle vrstev a domén:
 
@@ -51,6 +51,12 @@ Konkrétní databázové typy, názvy tabulek a migrace se stanoví v implementa
 - kolekce CRUD endpointů pod `/api/departments`, `/api/operators`, `/api/memberships`, `/api/referents` a `/api/channels`;
 - operace `DELETE` nastaví záznam jako neaktivní/neplatný a ponechá historické FK;
 - `Channel` bude možné konfigurovat pro e-mail nebo datovou schránku, pro vnější komunikaci nebo interní komunikaci s referentem, včetně výchozího odboru;
+- `Channel.parameters` bude textový JSON objekt netajných parametrů podle typu kanálu; bude součástí běžného Channel CRUD API;
+- při použití Spring Data REST dependency zůstanou všechna repository automaticky neexportovaná; přístup bude pouze přes explicitní kontrolery a DTO;
+- `Channel.secrets` bude text ve formátu `<cipher>:<data>` s JSON mapou tajných hodnot. Podporovat `plain:<JSON>` pouze při výslovné ladicí konfiguraci a `AES-256-GCM:<Base64>` jako výchozí šifrovanou metodu; šifrovaný payload obsahuje nonce a autentizovaná šifrovaná data. Aktivní typ určí `SECRETS_CIPHER`, typy šifer musí být rozšiřitelné;
+- při vytvoření kanálu budou parametry prázdný JSON objekt a tajemství bez hodnot. Běžné CRUD API nesmí tajemství přijímat ani vracet. Samostatná operace `PUT /api/channels/{id}/secrets` přijme otevřený JSON objekt, uloží jej metodou `SECRETS_CIPHER`, celý objekt tajemství nahradí a vrací `204 No Content` bez tajemství;
+- kryptografický klíč `SECRETS_KEY` bude načítán jako Base64 reprezentace 32 náhodných bajtů z externí konfigurace. Klíč ani otevřená tajemství se nesmí zapisovat do logů. Přihlašovací hesla operátorů se ukládají pouze jako jednosměrné hashe v autentizační vrstvě a nepoužívají `SECRETS_KEY`;
+- během vývoje budou nová pole spravována přes Hibernate `ddl-auto=update`; novou Flyway migraci pro tuto změnu nyní nevytvářet, Flyway zůstává vypnuté dle vývojové konfigurace;
 - kanály, odbory, operátoři a referenti se při deaktivaci fyzicky nemažou.
 
 ### Případy a komunikace
@@ -70,7 +76,7 @@ Konkrétní databázové typy, názvy tabulek a migrace se stanoví v implementa
 - převod hlaviček, předmětu, těla a identifikátorů na `Message`, přiřazení `CommunicationParty` podle adresy `From`;
 - idempotentní import podle externího ID a kanálu;
 - úspěšné odeslání přepne zprávu na `sent`; neúspěchy se omezeně opakují a po vyčerpání maxima označí jako `dead`;
-- četnost běhu, timeouty, limity a přístupové údaje budou konfigurovatelné mimo databázová hesla aplikace;
+- endpointové hosty, porty, protokoly a integrační přístupové údaje budou v příslušném `Channel`; četnost běhu, timeouty, limity a globální obecná nastavení zůstanou v `app.messaging`;
 - maximum opakování bude povinná konfigurace bez implicitního produkčního defaultu; testovací profil nastaví explicitní hodnotu.
 
 ### Plánované ISDS SOAP procesy
@@ -83,11 +89,14 @@ Konkrétní databázové typy, názvy tabulek a migrace se stanoví v implementa
 
 ## Migrace a integritní pravidla
 
-- přidat migrace pro všechny schválené tabulky a FK;
+- vývojové změny schématu aplikuje Hibernate přes `ddl-auto=update`; profil pro generování DDL vytvoří skript z aktuálních entit mimo cestu, která by vytvořila duplicitní Flyway verzi;
+- před nasazením do prostředí s uchovávanými daty určit produkční migrační postup, zkontrolovat generované DDL a zachovat existující záznamy; `ddl-auto=update` není produkční migrační strategie;
 - zachovat existující historické vazby; fyzické mazání organizačních a konfiguračních záznamů zakázat;
 - přidat kontrolu kombinace směru a stavu zprávy a konzistenci `case_id` pro příchozí stavy;
 - zajistit jedinečnost identifikátoru zprávy v rámci kanálu, pokud jej externí systém poskytuje;
 - čítač opakování držet na `Message`; nepoužívat počet událostí jako odvozenou hodnotu;
+- validovat JSON v `Channel.parameters` a typově odpovídající klíče pro kanál; `Channel.secrets` rozparsovat podle prefixu, šifrovaná tajemství dešifrovat pouze v integrační vrstvě;
+- chránit hodnoty `Channel.secrets` před vrácením z API, logováním a únikem do chybových hlášení; `PUT /api/channels/{id}/secrets` celé tajemství atomicky nahradí;
 - dbát na neměnnost `Case.channel_id` a zapisovat změny stavu/přiřazení do `CaseEvent`.
 
 ## Rizika a otevřené body
@@ -98,6 +107,9 @@ Konkrétní databázové typy, názvy tabulek a migrace se stanoví v implementa
 - Nejednoznačný výsledek po síťovém timeoutu může vést k duplicitnímu odeslání. Adaptery musí podle možností ověřit stav přes externí ID; garantované exactly-once doručení není součástí plánu.
 - Specifikace dosud neurčuje dobu uchování odmítnutých zpráv; čisticí scheduler proto není součástí tohoto plánu.
 - Binární úložiště příloh, autentizace, oprávnění, přesné filtrování/paginace a provoz více instancí scheduleru se dopracují samostatně.
+- Použití `plain:` je určeno pouze pro ladicí konfigurace a nesmí být výchozí produkční cesta. Rotace `SECRETS_KEY` vyžaduje samostatně stanovit postup re-encryption před produkčním nasazením. Tajemství se do samostatné metody předává otevřeně, proto produkční vystavení API vyžaduje TLS a autorizaci, které zatím nejsou v rozsahu.
+- `ddl-auto=update` a vypnuté Flyway jsou záměrný vývojový režim; bez samostatného ověření datových změn se tato konfigurace nesmí převzít do produkce.
+- Při generování DDL je třeba zohlednit existující migraci `V1__create_podat_schema.sql`; výstup `V1__init.sql` ve stejné složce by vytvořil dvě migrace verze 1.
 - V této fázi nebudou API endpointy veřejně zabezpečené; běží pouze v testovacím prostředí.
 
 ## Ověření a Definition of Done

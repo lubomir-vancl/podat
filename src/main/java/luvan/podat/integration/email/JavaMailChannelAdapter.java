@@ -16,7 +16,6 @@ import luvan.podat.domain.Message;
 import luvan.podat.domain.PartyIdentifierType;
 import luvan.podat.integration.InboundAttachment;
 import luvan.podat.integration.InboundMessage;
-import luvan.podat.integration.MessagingProperties;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -29,15 +28,16 @@ import java.util.UUID;
 @Component
 public class JavaMailChannelAdapter implements EmailChannelAdapter {
     @Override
-    public List<EmailInboundEnvelope> receive(Channel channel, MessagingProperties.EmailAccount account) throws Exception {
+    public List<EmailInboundEnvelope> receive(Channel channel, EmailChannelAccount account) throws Exception {
         Properties properties = new Properties();
-        properties.put("mail.store.protocol", account.getImapProtocol());
-        properties.put("mail." + account.getImapProtocol() + ".host", account.getImapHost());
-        properties.put("mail." + account.getImapProtocol() + ".port", Integer.toString(account.getImapPort()));
-        properties.put("mail." + account.getImapProtocol() + ".ssl.enable", "true");
+        String protocol = account.imapProtocol();
+        properties.put("mail.store.protocol", protocol);
+        properties.put("mail." + protocol + ".host", account.imapHost());
+        properties.put("mail." + protocol + ".port", Integer.toString(account.imapPort()));
+        properties.put("mail." + protocol + ".ssl.enable", Boolean.toString("imaps".equals(protocol)));
         Session session = Session.getInstance(properties);
-        try (Store store = session.getStore(account.getImapProtocol())) {
-            store.connect(account.getImapHost(), account.getImapPort(), account.getUsername(), account.getPassword());
+        try (Store store = session.getStore(protocol)) {
+            store.connect(account.imapHost(), account.imapPort(), account.username(), account.password());
             try (Folder folder = store.getFolder("INBOX")) {
                 folder.open(Folder.READ_WRITE);
                 UIDFolder uidFolder = (UIDFolder) folder;
@@ -56,14 +56,15 @@ public class JavaMailChannelAdapter implements EmailChannelAdapter {
     }
 
     @Override
-    public void acknowledge(Channel channel, MessagingProperties.EmailAccount account, String mailboxUid) throws Exception {
+    public void acknowledge(Channel channel, EmailChannelAccount account, String mailboxUid) throws Exception {
         Properties properties = new Properties();
-        properties.put("mail.store.protocol", account.getImapProtocol());
-        properties.put("mail." + account.getImapProtocol() + ".host", account.getImapHost());
-        properties.put("mail." + account.getImapProtocol() + ".port", Integer.toString(account.getImapPort()));
-        properties.put("mail." + account.getImapProtocol() + ".ssl.enable", "true");
-        try (Store store = Session.getInstance(properties).getStore(account.getImapProtocol())) {
-            store.connect(account.getImapHost(), account.getImapPort(), account.getUsername(), account.getPassword());
+        String protocol = account.imapProtocol();
+        properties.put("mail.store.protocol", protocol);
+        properties.put("mail." + protocol + ".host", account.imapHost());
+        properties.put("mail." + protocol + ".port", Integer.toString(account.imapPort()));
+        properties.put("mail." + protocol + ".ssl.enable", Boolean.toString("imaps".equals(protocol)));
+        try (Store store = Session.getInstance(properties).getStore(protocol)) {
+            store.connect(account.imapHost(), account.imapPort(), account.username(), account.password());
             try (Folder folder = store.getFolder("INBOX")) {
                 folder.open(Folder.READ_WRITE);
                 jakarta.mail.Message mail = ((UIDFolder) folder).getMessageByUID(Long.parseLong(mailboxUid));
@@ -73,15 +74,18 @@ public class JavaMailChannelAdapter implements EmailChannelAdapter {
     }
 
     @Override
-    public String send(Channel channel, MessagingProperties.EmailAccount account, Message message) throws Exception {
-        if (account.getSmtpHost() == null || account.getSmtpHost().isBlank()) {
+    public String send(Channel channel, EmailChannelAccount account, Message message) throws Exception {
+        if (account.smtpHost() == null || account.smtpHost().isBlank()) {
             throw new IllegalStateException("SMTP host is not configured for channel " + channel.getId());
         }
         Properties properties = new Properties();
-        properties.put("mail.smtp.host", account.getSmtpHost());
-        properties.put("mail.smtp.port", Integer.toString(account.getSmtpPort()));
-        properties.put("mail.smtp.auth", Boolean.toString(account.getUsername() != null));
-        properties.put("mail.smtp.starttls.enable", "true");
+        String smtpProtocol = account.smtpProtocol();
+        String smtpPrefix = "mail." + smtpProtocol + ".";
+        properties.put(smtpPrefix + "host", account.smtpHost());
+        properties.put(smtpPrefix + "port", Integer.toString(account.smtpPort()));
+        properties.put(smtpPrefix + "auth", Boolean.toString(account.username() != null));
+        properties.put(smtpPrefix + "ssl.enable", Boolean.toString("smtps".equals(smtpProtocol)));
+        properties.put(smtpPrefix + "starttls.enable", Boolean.toString(account.smtpStartTls()));
         Session session = Session.getInstance(properties);
         MimeMessage mail = new MimeMessage(session);
         mail.setFrom(new InternetAddress(channel.getEndpointIdentifier()));
@@ -98,9 +102,9 @@ public class JavaMailChannelAdapter implements EmailChannelAdapter {
         mail.setHeader("Message-ID", messageId);
         if (message.getInReplyTo() != null) mail.setHeader("In-Reply-To", message.getInReplyTo());
         mail.saveChanges();
-        try (var transport = session.getTransport("smtp")) {
-            if (account.getUsername() == null) transport.connect();
-            else transport.connect(account.getSmtpHost(), account.getSmtpPort(), account.getUsername(), account.getPassword());
+        try (var transport = session.getTransport(smtpProtocol)) {
+            if (account.username() == null) transport.connect();
+            else transport.connect(account.smtpHost(), account.smtpPort(), account.username(), account.password());
             transport.sendMessage(mail, mail.getAllRecipients());
         }
         return messageId;

@@ -73,7 +73,13 @@ Evidence externích subjektů, které někdy komunikovaly s podatelnou. Identifi
 
 Reprezentuje konkrétní komunikační endpoint podatelny. Jedna podatelna může mít více kanálů stejného typu.
 
-Navržené údaje: identifikátor, typ (například e-mail nebo datová schránka), adresa či externí ID, příznak aktivního kanálu a případný výchozí odbor pro automatické zařazení nového případu. Jeden kanál může být určen pro komunikaci s protistranami; vyhrazený kanál může sloužit pro interní e-mailovou komunikaci s referenty.
+Navržené údaje: identifikátor, typ (například e-mail nebo datová schránka), adresa či externí ID, příznak aktivního kanálu, případný výchozí odbor pro automatické zařazení nového případu, parametry endpointu a přístupová tajemství. Jeden kanál může být určen pro komunikaci s protistranami; vyhrazený kanál může sloužit pro interní e-mailovou komunikaci s referenty.
+
+`parameters` je textové pole obsahující JSON objekt s netajnými parametry konkrétního endpointu; jeho struktura se validuje podle typu kanálu. `secrets` je oddělené textové pole obsahující JSON objekt s tajnými hodnotami, uložený ve formátu `<typ_sifry>:<data>`. Podporované typy jsou `plain` pro ladicí účely a `AES-256-GCM` pro šifrování; šifrovaný Base64 payload obsahuje nonce a šifrovaná data s autentizační značkou. Seznam typů lze rozšířit. Aktivní metoda se volí v externí konfiguraci `SECRETS_CIPHER` a výchozí metodou je `AES-256-GCM`. Klíč AES je dodán jako Base64 reprezentace 32 náhodných bajtů přes externí konfiguraci `SECRETS_KEY`, nikoli uložen v databázi.
+
+Při založení kanálu je `parameters` prázdný JSON objekt a `secrets` neobsahuje žádné tajné hodnoty. Běžné CRUD API může číst a měnit `parameters`, nikdy však nevrací ani nepřijímá `secrets`. Tajemství lze nastavit samostatným API; přijme JSON objekt v otevřené podobě, celý objekt nahradí a uloží jej metodou zvolenou v `SECRETS_CIPHER`. Odpověď neobsahuje tajné hodnoty. Plánovače načítají nastavení konkrétního endpointu z kanálu. Globální nastavení aplikace, například intervaly plánovaných úloh a limit opakování, zůstávají v konfiguraci aplikace.
+
+`SECRETS_KEY` je určeno pro obnovitelná tajemství integračních účtů. Přihlašovací hesla operátorů se ukládají pouze jako jednosměrné hashe v autentizační vrstvě a do `Channel.secrets` nepatří.
 
 Případ odkazuje na jeden neměnný kanál pro komunikaci s protistranou. Zpráva zaznamenává skutečně použitý kanál, který se může lišit od kanálu případu, zejména u interní komunikace s referentem nebo příchozí reakce doručené jiným kanálem. Odpověď protistraně se odešle přes kanál případu. Změna odboru případu kanál nemění.
 

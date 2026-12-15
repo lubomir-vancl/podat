@@ -40,6 +40,8 @@ Organizační a konfigurační záznamy se fyzicky nemažou, aby zůstala zachov
 
 Administrátorské role nezahrnují zpracování případů. Případná oprávnění k vyřizování se přidělují odděleně.
 
+Nastavení komunikačních kanálů je součástí entity `Channel` a spravuje se přes UI. Netajné endpointové parametry se ukládají v poli `parameters` jako JSON podle typu kanálu. Přístupová tajemství jsou oddělená v poli `secrets`; běžné CRUD je nesmí vracet ani měnit. Pro jejich změnu slouží samostatná operace API, která přijme otevřený JSON objekt, celý obsah tajemství nahradí a v odpovědi tajemství nevrací. Uložený formát určuje aktivní `SECRETS_CIPHER` (výchozí `AES-256-GCM`; `plain` jen při výslovném ladicím nastavení); obecný klíč `SECRETS_KEY` patří do externí konfigurace, nikoli do entity. Hesla operátorů nejsou kanálová tajemství a autentizační vrstva je ukládá pouze jako jednosměrné hashe.
+
 ## Předávání případů mezi odbory
 
 Operátor může v detailu případu ve stavu „nový“ nebo „otevřený“ předat případ přímo jinému odboru; UI mu nabídne seznam odborů, aby nemusel případ vracet do společné fronty. Operátor odboru při tomto předání nevidí referenty cílového odboru a nemůže případ předat jejich jménem.

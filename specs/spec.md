@@ -23,7 +23,11 @@ Příchozí zpráva sama o sobě automaticky nezakládá případ. Ve stavu „n
 
 ### Kanál podatelny
 
-Kanál je konkrétní komunikační endpoint podatelny, například e-mailová adresa nebo datová schránka. Jedna podatelna může mít více kanálů stejného typu. Kanál může mít nastavený výchozí odbor pro automatické zařazení případu; následná změna odboru kanál případu nemění.
+Kanál je konkrétní komunikační endpoint podatelny, například e-mailová adresa nebo datová schránka. Jedna podatelna může mít více kanálů stejného typu. Kanál obsahuje vlastní netajné JSON `parameters` pro konfiguraci endpointu a oddělené `secrets` s přístupovými tajemstvími. Konfigurace konkrétního kanálu je editovatelná v UI. Kanál může mít nastavený výchozí odbor pro automatické zařazení případu; následná změna odboru kanál případu nemění.
+
+Běžné CRUD API tajemství nevrací ani nepřijímá. Tajemství lze měnit samostatným API; přijme JSON objekt v otevřené podobě, celý objekt tajemství nahradí, uloží jej aktivní metodou z konfigurace a odpověď hodnoty tajemství neobsahuje. Ukládají se jako `<typ_sifry>:<data>`: `plain:<JSON>` je dovoleno pouze při výslovném ladicím nastavení, `AES-256-GCM:<Base64>` je výchozí šifrovaná metoda. Šifrovaný payload obsahuje nonce a autentizovaná šifrovaná data. Aktivní metoda je v `SECRETS_CIPHER`; `SECRETS_KEY` je Base64 reprezentace 32 náhodných bajtů dodaná mimo databázi v externí konfiguraci. Tento mechanismus je určen pro obnovitelná tajemství; přihlašovací hesla operátorů se budou pouze jednosměrně hashovat.
+
+Nastavení endpointu, například IMAP/SMTP nebo přístup k ISDS, patří do konkrétního kanálu. Globální parametry aplikace, zejména intervaly plánovačů a limit opakování odesílání, zůstávají v konfiguraci aplikace.
 
 Případ má neměnný kanál pro komunikaci s protistranou. Veškerá následná komunikace s protistranou, včetně odpovědi na reakci doručenou jiným kanálem, probíhá přes kanál případu. Jednotlivá zpráva zároveň eviduje kanál, přes který byla skutečně přijata nebo odeslána. Interní e-mailová komunikace s referenty může používat samostatný vyhrazený kanál; zprávy referentům ani jejich odpovědi nemění kanál případu pro komunikaci s protistranou.
 
